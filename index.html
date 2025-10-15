@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuantPattern - Stock Pattern Analysis for Quants</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #1a3a5f;
+            --secondary-color: #2c5282;
+            --accent-color: #3182ce;
+            --light-bg: #f7fafc;
+            --dark-text: #2d3748;
+            --success-color: #38a169;
+            --danger-color: #e53e3e;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light-bg);
+            color: var(--dark-text);
+        }
+        
+        .navbar {
+            background-color: var(--primary-color);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+        }
+        
+        .hero-section {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 5rem 0;
+            margin-bottom: 2rem;
+        }
+        
+        .card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            height: 100%;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        
+        .feature-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            color: var(--accent-color);
+        }
+        
+        .btn-primary {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--secondary-color);
+            border-color: var(--secondary-color);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 2rem 0;
+        }
+        
+        .network-container {
+            height: 500px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            margin: 2rem 0;
+        }
+        
+        .results-table {
+            margin-top: 2rem;
+        }
+        
+        .table {
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .table thead th {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+        }
+        
+        .accuracy-badge {
+            font-size: 1.2rem;
+            padding: 0.5rem 1rem;
+            border-radius: 30px;
+        }
+        
+        .footer {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 3rem 0;
+            margin-top: 4rem;
+        }
+        
+        .tab-content {
+            padding: 2rem 0;
+        }
+        
+        .nav-tabs .nav-link {
+            color: var(--dark-text);
+            font-weight: 600;
+        }
+        
+        .nav-tabs .nav-link.active {
+            background-color: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+        
+        .metric-card {
+            text-align: center;
+            padding: 1.5rem;
+            border-radius: 10px;
+            background: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent-color);
+        }
+        
+        .metric-label {
+            font-size: 1rem;
+            color: var(--dark-text);
+            margin-top: 0.5rem;
+        }
+        
+        .candlestick-container {
+            height: 400px;
+            margin: 2rem 0;
+        }
+        
+        .feature-card {
+            padding: 1.5rem;
+            border-radius: 8px;
+            background: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-bottom: 1.5rem;
+        }
+        
+        .feature-title {
+            font-weight: 700;
+            color: var(--primary-color);
+            margin-bottom: 1rem;
+        }
+        
+        .feature-value {
+            display: inline-block;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-weight: 600;
+            margin: 0.2rem;
+        }
+        
+        .color-green { background-color: #c6f6d5; color: #22543d; }
+        .color-red { background-color: #fed7d7; color: #742a2a; }
+        .body-large { background-color: #bee3f8; color: #2c5282; }
+        .body-medium { background-color: #bee3f8; color: #2c5282; }
+        .body-small { background-color: #bee3f8; color: #2c5282; }
+        .position-top { background-color: #e9d8fd; color: #553c9a; }
+        .position-middle { background-color: #e9d8fd; color: #553c9a; }
+        .position-bottom { background-color: #e9d8fd; color: #553c9a; }
+        .range-vhigh { background-color: #feebc8; color: #7c2d12; }
+        .range-high { background-color: #feebc8; color: #7c2d12; }
+        .range-low { background-color: #feebc8; color: #7c2d12; }
+        .range-vlow { background-color: #feebc8; color: #7c2d12; }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="#"><i class="fas fa-chart-line me-2"></i>QuantPattern</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#home">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#features">Features</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#analysis">Analysis</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#results">Results</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#about">About</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="home" class="hero-section">
+        <div class="container text-center">
+            <h1 class="display-4 fw-bold mb-4">NetworkX Anomaly Detection & Trading</h1>
+            <p class="lead mb-5">Advanced stock pattern analysis using bipartite graph models and entropy-weighted voting</p>
+            <div class="d-flex justify-content-center gap-3">
+                <button class="btn btn-light btn-lg px-4" onclick="scrollToSection('analysis')">
+                    <i class="fas fa-play-circle me-2"></i>Try Demo
+                </button>
+                <button class="btn btn-outline-light btn-lg px-4" onclick="scrollToSection('about')">
+                    <i class="fas fa-info-circle me-2"></i>Learn More
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Key Metrics -->
+    <section class="container my-5">
+        <div class="row g-4">
+            <div class="col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value">65%</div>
+                    <div class="metric-label">Training Accuracy</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value">55%</div>
+                    <div class="metric-label">Testing Accuracy</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value">21%</div>
+                    <div class="metric-label">Training Returns</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="metric-card">
+                    <div class="metric-value">16.06</div>
+                    <div class="metric-label">Annual Sharpe Ratio</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="container my-5">
+        <h2 class="text-center mb-5">Key Features</h2>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center p-4">
+                        <div class="feature-icon">
+                            <i class="fas fa-project-diagram"></i>
+                        </div>
+                        <h3 class="card-title">Bipartite Graph Model</h3>
+                        <p class="card-text">Advanced network analysis using bipartite graphs with ticker and feature nodes, connected by weighted edges representing relationships.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center p-4">
+                        <div class="feature-icon">
+                            <i class="fas fa-chart-candlestick"></i>
+                        </div>
+                        <h3 class="card-title">Candlestick Analysis</h3>
+                        <p class="card-text">Feature generation from candlestick anatomy including color, body size, position, and range to describe market sentiment.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center p-4">
+                        <div class="feature-icon">
+                            <i class="fas fa-balance-scale"></i>
+                        </div>
+                        <h3 class="card-title">Entropy-Weighted Voting</h3>
+                        <p class="card-text">Majority voting system with weights determined by entropy scores to improve prediction reliability.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Analysis Section -->
+    <section id="analysis" class="container my-5">
+        <h2 class="text-center mb-5">Stock Analysis Demo</h2>
+        
+        <ul class="nav nav-tabs" id="analysisTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="candlestick-tab" data-bs-toggle="tab" data-bs-target="#candlestick" type="button" role="tab">Candlestick Analysis</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="network-tab" data-bs-toggle="tab" data-bs-target="#network" type="button" role="tab">Network Model</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="prediction-tab" data-bs-toggle="tab" data-bs-target="#prediction" type="button" role="tab">Prediction Results</button>
+            </li>
+        </ul>
+        
+        <div class="tab-content" id="analysisTabsContent">
+            <!-- Candlestick Analysis Tab -->
+            <div class="tab-pane fade show active" id="candlestick" role="tabpanel">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="candlestick-container">
+                            <canvas id="candlestickChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="feature-card">
+                            <div class="feature-title">Current Candlestick Features</div>
+                            <div class="mb-3">
+                                <div class="feature-title">Color</div>
+                                <span class="feature-value color-green">Green</span>
+                            </div>
+                            <div class="mb-3">
+                                <div class="feature-title">Body</div>
+                                <span class="feature-value body-large">Large</span>
+                            </div>
+                            <div class="mb-3">
+                                <div class="feature-title">Position</div>
+                                <span class="feature-value position-top">Top</span>
+                            </div>
+                            <div class="mb-3">
+                                <div class="feature-title">Range</div>
+                                <span class="feature-value range-vhigh">Very High</span>
+                            </div>
+                            <div class="alert alert-success mt-3">
+                                <i class="fas fa-arrow-up me-2"></i>
+                                <strong>Bullish Signal</strong> - Strong upward momentum detected
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Network Model Tab -->
+            <div class="tab-pane fade" id="network" role="tabpanel">
+                <div class="network-container" id="networkGraph"></div>
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="mb-0">Edge Attributes</h5>
+                            </div>
+                            <div class="card-body">
+                                <table class="table">
+                                    <tr>
+                                        <td><strong>Weight</strong></td>
+                                        <td>Number of examples analyzed</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Vote</strong></td>
+                                        <td>Final vote after analysis</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Entropy</strong></td>
+                                        <td>Uncertainty score (0-1)</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Network</strong></td>
+                                        <td>Embedded bipartite network</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>GREEN/RED</strong></td>
+                                        <td>Frequency counters</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="mb-0">Model Architecture</h5>
+                            </div>
+                            <div class="card-body">
+                                <p>The main bipartite graph consists of:</p>
+                                <ul>
+                                    <li><strong>500 Ticker nodes</strong> (S&P 500 companies)</li>
+                                    <li><strong>4 Feature nodes</strong> (Color, Body, Position, Range)</li>
+                                    <li><strong>2000 edges</strong> representing new features</li>
+                                </ul>
+                                <p>Each edge contains an embedded bipartite network tracking frequency of feature values with target labels.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Prediction Results Tab -->
+            <div class="tab-pane fade" id="prediction" role="tabpanel">
+                <div class="chart-container">
+                    <canvas id="predictionChart"></canvas>
+                </div>
+                <div class="results-table">
+                    <h4>Recent Predictions</h4>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Actual</th>
+                                    <th>Predicted</th>
+                                    <th>Trust</th>
+                                    <th>Return</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>2022-11-07 09:30</td>
+                                    <td><span class="badge bg-success">UP</span></td>
+                                    <td><span class="badge bg-success">UP</span></td>
+                                    <td>0.85</td>
+                                    <td>+1.2%</td>
+                                </tr>
+                                <tr>
+                                    <td>2022-11-07 09:35</td>
+                                    <td><span class="badge bg-danger">DOWN</span></td>
+                                    <td><span class="badge bg-danger">DOWN</span></td>
+                                    <td>0.72</td>
+                                    <td>+0.8%</td>
+                                </tr>
+                                <tr>
+                                    <td>2022-11-07 09:40</td>
+                                    <td><span class="badge bg-success">UP</span></td>
+                                    <td><span class="badge bg-danger">DOWN</span></td>
+                                    <td>0.45</td>
+                                    <td>-0.5%</td>
+                                </tr>
+                                <tr>
+                                    <td>2022-11-07 09:45</td>
+                                    <td><span class="badge bg-success">UP</span></td>
+                                    <td><span class="badge bg-success">UP</span></td>
+                                    <td>0.91</td>
+                                    <td>+1.5%</td>
+                                </tr>
+                                <tr>
+                                    <td>2022-11-07 09:50</td>
+                                    <td><span class="badge bg-danger">DOWN</span></td>
+                                    <td><span class="badge bg-danger">DOWN</span></td>
+                                    <td>0.68</td>
+                                    <td>+0.9%</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Results Section -->
+    <section id="results" class="container my-5">
+        <h2 class="text-center mb-5">Performance Results</h2>
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Accuracy Metrics</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="accuracyChart"></canvas>
+                        </div>
+                        <div class="mt-3">
+                            <p><strong>Training Accuracy:</strong> 65% (1004/1540 rows)</p>
+                            <p><strong>Testing Accuracy:</strong> 55% (379/694 rows)</p>
+                            <p><strong>High Trust Training:</strong> 88.9% (153/172 rows)</p>
+                            <p><strong>High Trust Testing:</strong> 66% (71/107 rows)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Trading Performance</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="returnsChart"></canvas>
+                        </div>
+                        <div class="mt-3">
+                            <p><strong>Training Returns:</strong> 21% over 20 days</p>
+                            <p><strong>Testing Returns:</strong> 11% over 10 days</p>
+                            <p><strong>Annual Sharpe Ratio:</strong> 16.06</p>
+                            <p><strong>Theoretical Annual Return:</strong> 252%</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Challenges & Future Improvements</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Current Challenges</h6>
+                        <ul>
+                            <li>Potential overfitting due to many features</li>
+                            <li>High theoretical returns may not be realistic</li>
+                            <li>Need for risk management metrics</li>
+                            <li>Limited evaluation metrics beyond accuracy</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Future Improvements</h6>
+                        <ul>
+                            <li>Feature selection to reduce dimensionality</li>
+                            <li>Data augmentation to increase training size</li>
+                            <li>Regularization to prevent overfitting</li>
+                            <li>Backtesting on quantconnect.com</li>
+                            <li>Participation in NUMERAI competition</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="container my-5">
+        <h2 class="text-center mb-5">About This Project</h2>
+        <div class="row">
+            <div class="col-md-8 mx-auto">
+                <div class="card">
+                    <div class="card-body p-5">
+                        <h4 class="card-title">NetworkX Anomaly Detection and Trading</h4>
+                        <p class="card-text">This project presents a novel approach for anomaly detection and network analysis using NetworkX, with stock trading as the application domain. The system uses a bipartite graph model with ticker and feature nodes, connected by weighted edges representing relationships.</p>
+                        
+                        <h5 class="mt-4">Key Concepts</h5>
+                        <ul>
+                            <li><strong>Bipartite Graph Model:</strong> Nodes divided into Ticker and Feature sets with edges connecting them</li>
+                            <li><strong>Feature Generation:</strong> Artificial features created from candlestick anatomy (Color, Body, Position, Range)</li>
+                            <li><strong>Entropy-Weighted Voting:</strong> Majority voting system with weights determined by entropy scores</li>
+                            <li><strong>Trust Metric:</strong> Confidence measure for predictions based on distance to clusters</li>
+                        </ul>
+                        
+                        <h5 class="mt-4">Implementation</h5>
+                        <p>The system was implemented using Python with NetworkX for graph analysis and yfinance for data collection. The model was trained on 5-minute stock price data from 500 S&P 500 companies over 20 days, with testing on 10 subsequent days.</p>
+                        
+                        <h5 class="mt-4">Author</h5>
+                        <p>Ahmed Moussa<br>
+                        Software Engineer<br>
+                        <br>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>QuantPattern</h5>
+                    <p>Advanced stock pattern analysis using network science</p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <p>&copy; 2022 QuantPattern. Based on research by Ahmed Moussa.</p>
+                    <p>
+                        <a href="https://github.com/ahmed-moussa" class="text-white me-3"><i class="fab fa-github"></i></a>
+                        <a href="https://linkedin.com/in/ahmed-moussa" class="text-white"><i class="fab fa-linkedin"></i></a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Smooth scrolling for navigation links
+        function scrollToSection(sectionId) {
+            document.getElementById(sectionId).scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        // Initialize Candlestick Chart
+        const candlestickCtx = document.getElementById('candlestickChart').getContext('2d');
+        const candlestickChart = new Chart(candlestickCtx, {
+            type: 'bar',
+            data: {
+                labels: ['09:30', '09:35', '09:40', '09:45', '09:50', '09:55', '10:00', '10:05', '10:10', '10:15'],
+                datasets: [{
+                    label: 'MSFT Stock Price',
+                    data: [
+                        { x: '09:30', o: 250.5, h: 252.3, l: 249.8, c: 251.7 },
+                        { x: '09:35', o: 251.7, h: 253.1, l: 251.2, c: 252.8 },
+                        { x: '09:40', o: 252.8, h: 253.5, l: 251.5, c: 251.9 },
+                        { x: '09:45', o: 251.9, h: 254.2, l: 251.7, c: 253.8 },
+                        { x: '09:50', o: 253.8, h: 254.5, l: 252.9, c: 253.2 },
+                        { x: '09:55', o: 253.2, h: 254.0, l: 252.5, c: 253.7 },
+                        { x: '10:00', o: 253.7, h: 255.2, l: 253.3, c: 254.8 },
+                        { x: '10:05', o: 254.8, h: 255.5, l: 254.0, c: 254.3 },
+                        { x: '10:10', o: 254.3, h: 255.0, l: 253.7, c: 254.7 },
+                        { x: '10:15', o: 254.7, h: 256.2, l: 254.5, c: 255.9 }
+                    ],
+                    backgroundColor: function(context) {
+                        const value = context.raw;
+                        return value.c > value.o ? 'rgba(75, 192, 192, 0.8)' : 'rgba(255, 99, 132, 0.8)';
+                    },
+                    borderColor: function(context) {
+                        const value = context.raw;
+                        return value.c > value.o ? 'rgba(75, 192, 192, 1)' : 'rgba(255, 99, 132, 1)';
+                    },
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        title: {
+                            display: true,
+                            text: 'Price ($)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Time'
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const value = context.raw;
+                                return [
+                                    `Open: $${value.o}`,
+                                    `High: $${value.h}`,
+                                    `Low: $${value.l}`,
+                                    `Close: $${value.c}`
+                                ];
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Initialize Network Graph
+        const container = document.getElementById('networkGraph');
+        const nodes = new vis.DataSet([
+            {id: 1, label: 'Color', color: '#3182ce', shape: 'dot', size: 20},
+            {id: 2, label: 'Body', color: '#3182ce', shape: 'dot', size: 20},
+            {id: 3, label: 'Position', color: '#3182ce', shape: 'dot', size: 20},
+            {id: 4, label: 'Range', color: '#3182ce', shape: 'dot', size: 20},
+            {id: 5, label: 'MSFT', color: '#e53e3e', shape: 'dot', size: 15},
+            {id: 6, label: 'AAPL', color: '#e53e3e', shape: 'dot', size: 15},
+            {id: 7, label: 'TSLA', color: '#e53e3e', shape: 'dot', size: 15},
+            {id: 8, label: 'META', color: '#e53e3e', shape: 'dot', size: 15},
+            {id: 9, label: 'GOOGL', color: '#e53e3e', shape: 'dot', size: 15}
+        ]);
+        
+        const edges = new vis.DataSet([
+            {from: 1, to: 5, width: 2, color: {color: '#cbd5e0'}},
+            {from: 1, to: 6, width: 2, color: {color: '#cbd5e0'}},
+            {from: 1, to: 7, width: 2, color: {color: '#cbd5e0'}},
+            {from: 2, to: 5, width: 2, color: {color: '#cbd5e0'}},
+            {from: 2, to: 6, width: 2, color: {color: '#cbd5e0'}},
+            {from: 2, to: 7, width: 2, color: {color: '#cbd5e0'}},
+            {from: 3, to: 5, width: 2, color: {color: '#cbd5e0'}},
+            {from: 3, to: 6, width: 2, color: {color: '#cbd5e0'}},
+            {from: 3, to: 7, width: 2, color: {color: '#cbd5e0'}},
+            {from: 4, to: 5, width: 2, color: {color: '#cbd5e0'}},
+            {from: 4, to: 6, width: 2, color: {color: '#cbd5e0'}},
+            {from: 4, to: 7, width: 2, color: {color: '#cbd5e0'}}
+        ]);
+        
+        const data = { nodes: nodes, edges: edges };
+        const options = {
+            layout: {
+                hierarchical: {
+                    direction: "LR",
+                    sortMethod: "directed",
+                    levelSeparation: 150
+                }
+            },
+            interaction: {
+                tooltipDelay: 200,
+                hideEdgesOnDrag: true
+            },
+            physics: {
+                enabled: false
+            }
+        };
+        
+        new vis.Network(container, data, options);
+        
+        // Initialize Prediction Chart
+        const predictionCtx = document.getElementById('predictionChart').getContext('2d');
+        const predictionChart = new Chart(predictionCtx, {
+            type: 'line',
+            data: {
+                labels: ['09:30', '09:35', '09:40', '09:45', '09:50', '09:55', '10:00', '10:05', '10:10', '10:15'],
+                datasets: [
+                    {
+                        label: 'Actual',
+                        data: [1, 1, -1, 1, -1, 1, 1, -1, 1, 1],
+                        borderColor: 'rgba(75, 192, 192, 1)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        tension: 0.1,
+                        fill: false
+                    },
+                    {
+                        label: 'Predicted',
+                        data: [1, 1, -1, 1, -1, 1, 1, -1, 1, 1],
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        tension: 0.1,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        min: -1.5,
+                        max: 1.5,
+                        ticks: {
+                            callback: function(value) {
+                                if (value === 1) return 'UP';
+                                if (value === -1) return 'DOWN';
+                                return '';
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                }
+            }
+        });
+        
+        // Initialize Accuracy Chart
+        const accuracyCtx = document.getElementById('accuracyChart').getContext('2d');
+        const accuracyChart = new Chart(accuracyCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Training', 'Testing', 'High Trust Training', 'High Trust Testing'],
+                datasets: [{
+                    label: 'Accuracy (%)',
+                    data: [65, 55, 88.9, 66],
+                    backgroundColor: [
+                        'rgba(54, 162, 235, 0.8)',
+                        'rgba(255, 99, 132, 0.8)',
+                        'rgba(75, 192, 192, 0.8)',
+                        'rgba(153, 102, 255, 0.8)'
+                    ],
+                    borderColor: [
+                        'rgba(54, 162, 235, 1)',
+                        'rgba(255, 99, 132, 1)',
+                        'rgba(75, 192, 192, 1)',
+                        'rgba(153, 102, 255, 1)'
+                    ],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        title: {
+                            display: true,
+                            text: 'Accuracy (%)'
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+        });
+        
+        // Initialize Returns Chart
+        const returnsCtx = document.getElementById('returnsChart').getContext('2d');
+        const returnsChart = new Chart(returnsCtx, {
+            type: 'line',
+            data: {
+                labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7', 'Day 8', 'Day 9', 'Day 10'],
+                datasets: [{
+                    label: 'Cumulative Returns (%)',
+                    data: [1.2, 2.5, 2.1, 3.8, 3.2, 4.5, 5.9, 5.4, 6.8, 7.5],
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    tension: 0.1,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Returns (%)'
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
